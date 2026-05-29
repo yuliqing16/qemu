@@ -485,9 +485,33 @@ int coroutine_mixed_fn qio_channel_pwritev_all(QIOChannel *ioc,
                                                Error **errp)
 {
     int ret = -1;
-    struct iovec *local_iov = g_new(struct iovec, niov);
-    struct iovec *local_iov_head = local_iov;
-    unsigned int nlocal_iov = niov;
+    struct iovec *local_iov;
+    struct iovec *local_iov_head;
+    unsigned int nlocal_iov;
+
+    if (!ioc) {
+        error_setg(errp, "Channel is NULL");
+        return -1;
+    }
+
+    if (!iov && niov > 0) {
+        error_setg(errp, "I/O vector is NULL");
+        return -1;
+    }
+
+    if (offset < 0) {
+        error_setg_errno(errp, EINVAL, "Offset is negative");
+        return -1;
+    }
+
+    if (!qio_channel_has_feature(ioc, QIO_CHANNEL_FEATURE_SEEKABLE)) {
+        error_setg_errno(errp, EINVAL, "Requested channel is not seekable");
+        return -1;
+    }
+
+    local_iov = g_new(struct iovec, niov);
+    local_iov_head = local_iov;
+    nlocal_iov = niov;
 
     nlocal_iov = iov_copy(local_iov, nlocal_iov,
                           iov, niov,
@@ -502,7 +526,7 @@ int coroutine_mixed_fn qio_channel_pwritev_all(QIOChannel *ioc,
             qio_channel_wait_cond(ioc, G_IO_OUT);
             continue;
         }
-        if (len < 0) {
+        if (len <= 0) {
             goto cleanup;
         }
 
@@ -522,7 +546,14 @@ int coroutine_mixed_fn qio_channel_pwrite_all(QIOChannel *ioc,
                                               off_t offset,
                                               Error **errp)
 {
-    struct iovec iov = { .iov_base = (char *)buf, .iov_len = buflen };
+    struct iovec iov;
+
+    if (!buf && buflen > 0) {
+        error_setg(errp, "Write buffer is NULL");
+        return -1;
+    }
+
+    iov = (struct iovec) { .iov_base = (char *)buf, .iov_len = buflen };
     return qio_channel_pwritev_all(ioc, &iov, 1, offset, errp);
 }
 
@@ -562,10 +593,34 @@ int coroutine_mixed_fn qio_channel_preadv_all_eof(QIOChannel *ioc,
                                                   Error **errp)
 {
     int ret = -1;
-    struct iovec *local_iov = g_new(struct iovec, niov);
-    struct iovec *local_iov_head = local_iov;
-    unsigned int nlocal_iov = niov;
+    struct iovec *local_iov;
+    struct iovec *local_iov_head;
+    unsigned int nlocal_iov;
     bool partial = false;
+
+    if (!ioc) {
+        error_setg(errp, "Channel is NULL");
+        return -1;
+    }
+
+    if (!iov && niov > 0) {
+        error_setg(errp, "I/O vector is NULL");
+        return -1;
+    }
+
+    if (offset < 0) {
+        error_setg_errno(errp, EINVAL, "Offset is negative");
+        return -1;
+    }
+
+    if (!qio_channel_has_feature(ioc, QIO_CHANNEL_FEATURE_SEEKABLE)) {
+        error_setg_errno(errp, EINVAL, "Requested channel is not seekable");
+        return -1;
+    }
+
+    local_iov = g_new(struct iovec, niov);
+    local_iov_head = local_iov;
+    nlocal_iov = niov;
 
     nlocal_iov = iov_copy(local_iov, nlocal_iov,
                           iov, niov,
@@ -632,7 +687,14 @@ int coroutine_mixed_fn qio_channel_pread_all_eof(QIOChannel *ioc,
                                                  off_t offset,
                                                  Error **errp)
 {
-    struct iovec iov = { .iov_base = buf, .iov_len = buflen };
+    struct iovec iov;
+
+    if (!buf && buflen > 0) {
+        error_setg(errp, "Read buffer is NULL");
+        return -1;
+    }
+
+    iov = (struct iovec) { .iov_base = buf, .iov_len = buflen };
     return qio_channel_preadv_all_eof(ioc, &iov, 1, offset, errp);
 }
 
@@ -642,7 +704,14 @@ int coroutine_mixed_fn qio_channel_pread_all(QIOChannel *ioc,
                                              off_t offset,
                                              Error **errp)
 {
-    struct iovec iov = { .iov_base = buf, .iov_len = buflen };
+    struct iovec iov;
+
+    if (!buf && buflen > 0) {
+        error_setg(errp, "Read buffer is NULL");
+        return -1;
+    }
+
+    iov = (struct iovec) { .iov_base = buf, .iov_len = buflen };
     return qio_channel_preadv_all(ioc, &iov, 1, offset, errp);
 }
 
