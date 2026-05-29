@@ -47,6 +47,7 @@
 #include "qobject/qdict.h"
 #include "qobject/qstring.h"
 #include "crypto/secret.h"
+#include "crypto/random.h"
 #include "scsi/utils.h"
 #include "trace.h"
 
@@ -188,7 +189,9 @@ static void iscsi_retry_timer_expired(void *opaque)
 
 static inline unsigned exp_random(double mean)
 {
-    return -mean * log((double)rand() / RAND_MAX);
+    uint32_t r;
+    qcrypto_random_bytes(&r, sizeof(r), &error_abort);
+    return -mean * log((double)r / UINT32_MAX);
 }
 
 /* SCSI_SENSE_ASCQ_INVALID_FIELD_IN_PARAMETER_LIST was introduced in
