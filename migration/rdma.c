@@ -2559,7 +2559,12 @@ static RDMAContext *qemu_rdma_data_init(InetSocketAddress *saddr, Error **errp)
     rdma->current_chunk = -1;
 
     rdma->host = g_strdup(saddr->host);
-    rdma->port = atoi(saddr->port);
+    if (qemu_strtoi(saddr->port, NULL, 10, &rdma->port)) {
+        error_setg(errp, "invalid RDMA port number: %s", saddr->port);
+        g_free(rdma->host);
+        g_free(rdma);
+        return NULL;
+    }
     return rdma;
 }
 
